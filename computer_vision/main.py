@@ -1,0 +1,1 @@
+# This is the main file for the computer vision project. It contains the main function that initializes the application and handles user input.
