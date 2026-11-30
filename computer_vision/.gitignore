@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+*.pyc
+*.csv
+models/*.onnx
+models/*.tmp

@@ -1,0 +1,1 @@
+Run `python download_model.py` from `computer_vision` to fetch the official pinned YuNet ONNX file. Upstream MIT license: https://github.com/opencv/opencv_zoo/blob/main/models/face_detection_yunet/LICENSE
