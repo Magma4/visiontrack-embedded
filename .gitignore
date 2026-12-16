@@ -1,0 +1,71 @@
+# Python environments, caches and packaging
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+*.egg-info/
+
+# Environment variables, credentials and local hardware configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials.json
+secrets.json
+calibration.local.json
+config/hardware.local.json
+
+# Operating systems and editors
+.DS_Store
+.AppleDouble
+.LSOverride
+Thumbs.db
+Desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Temporary files and backups
+*.bak
+*.backup
+*.tmp
+*.old
+*.orig
+*.before_*
+*_backup*
+*~
+*.log
+archive/
+backups/
+
+# Compiler outputs (retain source, project files and library inputs)
+build/
+dist/
+*.o
+*.obj
+*.elf
+*.hex
+*.bin
+*.map
+*.lst
+# mikroC-generated debugging/intermediate files; no such files were supplied.
+*.dbg
+*.dlt
+*.brk
+*.dct
+*.user.dic
+# Deliberately retain .mcarm, .mcp, .mcl, .asm, headers and linker inputs.
+
+# Required YOLO weights are provisioned separately pending license selection.
+# Keep the local working copy. Do not blanket-ignore model formats.
+/computer_vision/models/yolo11n.pt
