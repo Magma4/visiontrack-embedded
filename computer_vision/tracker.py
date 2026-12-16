@@ -49,7 +49,7 @@ class MotionFilter:
 
 
 class SingleTargetTracker:
-    """Acquire only a single visible face; never auto-switch after expiry."""
+    """Acquire only a single visible face; reacquire visually after expiry; controller still requires explicit rearm."""
     def __init__(self):
         self.reset()
 
@@ -60,7 +60,10 @@ class SingleTargetTracker:
 
     def update(self, faces, now):
         if self.expired:
-            return Track('LOST - press R')
+            if len(faces) == 1:
+                self.reset()
+            else:
+                return Track('LOST')
         if self.face is None:
             if len(faces) != 1:
                 return Track('WAITING' if not faces else 'AMBIGUOUS')
@@ -71,7 +74,7 @@ class SingleTargetTracker:
             return Track('ACQUIRING', self.face, self.face.center)
         if now-self.last_seen > MAX_LOST_SECONDS:
             self.expired = True
-            return Track('LOST - press R')
+            return Track('LOST')
         cx, cy = self.filter.predict(now-self.last_time)
         self.last_time = now
         previous = self.face
