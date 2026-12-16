@@ -1,0 +1,15 @@
+{
+  "pan": {
+    "cpr": null,
+    "half_range": 180,
+    "margin": null,
+    "encoder_sign": null
+  },
+  "tilt": {
+    "cpr": null,
+    "half_range": 45,
+    "margin": null,
+    "encoder_sign": null
+  },
+  "clearance_verified": false
+}
