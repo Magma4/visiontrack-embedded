@@ -1,8 +1,8 @@
-# Publication inventory
+# Repository layout
 
-## Final directory tree
+## Directory tree
 
-This lists the publication index. The local virtual environment, Python caches and separately provisioned YOLO weights are intentionally excluded.
+The [model setup guide](../computer_vision/models/README.md) explains how to install YOLO11n.
 
 ```text
 visiontrack-embedded/
@@ -29,7 +29,6 @@ visiontrack-embedded/
 ├── config/
 │   └── hardware.example.json
 ├── docs/
-│   ├── cleanup.md
 │   ├── images/
 │   │   ├── README.md
 │   │   ├── development-board.jpg
@@ -53,7 +52,7 @@ visiontrack-embedded/
     └── download_person_model.py
 ```
 
-## Retained publication files
+## Files
 
 | File | Role |
 |---|---|
@@ -76,7 +75,6 @@ visiontrack-embedded/
 | `computer_vision/telemetry.py` | Existing host implementation |
 | `computer_vision/tracker.py` | Existing host implementation |
 | `config/hardware.example.json` | Optional hardware settings template |
-| `docs/cleanup.md` | Documentation / third-party notice |
 | `docs/images/README.md` | Documentation / third-party notice |
 | `docs/images/development-board.jpg` | Hardware photograph from report |
 | `docs/images/hardware-assembly.jpg` | Hardware photograph from report |
@@ -93,28 +91,3 @@ visiontrack-embedded/
 | `tests/test_vision.py` | Applicable regression test |
 | `tools/check_firmware.py` | Verification / model provisioning |
 | `tools/download_person_model.py` | Verification / model provisioning |
-
-Locally retained dependencies: `computer_vision/.venv/` and `computer_vision/models/yolo11n.pt`. No project configuration file for mikroC was supplied. See [cleanup manifest](cleanup.md) for removed and archived files, [verification](verification.md) for checks and privacy findings, and [licensing](third-party.md) for the unresolved author choice.
-
-## Git handoff
-
-The existing `main` branch and its history are preserved. The publication changes include working implementation changes that were already uncommitted before cleanup. This preparation did not modify production behavior, commit, push, change the remote, create a repository or rewrite history.
-
-Recommended commit message:
-
-```text
-Prepare VisionTrack repository, documentation and final report for publication
-```
-
-After reviewing the staged changes and resolving the licensing choice, run these commands from the repository root:
-
-```sh
-git diff --cached --check
-git diff --cached --stat
-git commit -m "Prepare VisionTrack repository, documentation and final report for publication"
-git fetch origin
-git log --oneline --left-right main...origin/main
-git push -u origin main
-```
-
-The existing remote is `https://github.com/Magma4/visiontrack-embedded.git`; no `git remote add` is needed. If `origin/main` has diverged, review and integrate those changes before pushing. Do not force-push. Remote visibility and current server state were not queried.
