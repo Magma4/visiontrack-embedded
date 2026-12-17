@@ -1,12 +1,16 @@
 # VisionTrack
 
-**An embedded vision-guided pan-tilt tracking system by Raymond Frimpong Amoateng.**
+I built VisionTrack to keep a moving face near the centre of a camera frame. I designed and wired the pan-tilt system, wrote the STM32 firmware and Python application, and tested them together on the bench.
 
-VisionTrack connects computer vision on a host computer with real-time motor control on an STM32F107VC. A camera supplies images to a Python/OpenCV application, which detects a face, estimates its position in the frame, and requests bounded pan or tilt corrections. Register-level firmware drives an L298N motor controller, measures quadrature encoder feedback, and supervises each movement independently of the host's frame rate.
+![Animation showing how face position and encoder feedback guide pan and tilt corrections](docs/images/VisionTrack_System_Animation.gif)
 
-The project explores the practical integration of perception, feedback control, peripheral remapping, serial protocols, and fault handling. It was developed with the EasyMx PRO v7 board and mikroC PRO for ARM.
+*This animation illustrates the tracking loop. The movements and readings are simulated.*
 
-[Read the final project report (PDF, 27 pages)](docs/reports/R3_Raymond.pdf) · [Wiring](docs/wiring.md) · [Protocol](docs/protocol.md) · [Verification](docs/verification.md) · [Publication inventory](docs/repository.md)
+I split the work between the computer and the STM32F107VC. Python and OpenCV locate the target and request a short pan or tilt movement. The STM32 drives the motors through an L298N and reads the quadrature encoders, so it can stop each movement even if the next video frame arrives late.
+
+The control loop takes one step at a time. After each pulse, the host waits for the encoders to settle and checks whether the target moved closer to the centre of the frame.
+
+[Read the final project report (PDF, 27 pages)](docs/reports/R3_Raymond.pdf) · [Wiring](docs/wiring.md) · [Protocol](docs/protocol.md) · [Verification](docs/verification.md)
 
 ![Assembled VisionTrack system with STM32 board, motor driver and pan-tilt camera](docs/images/hardware-assembly.jpg)
 
@@ -66,14 +70,14 @@ Set board jumpers **J3 and J4 to I/O** for the pan encoder connections. The firm
 
 ## Build the firmware
 
-The production source is [firmware/main.c](firmware/main.c). It is retained byte-for-byte from the working project. No `.mcarm` project, compiler version record, or generated binary was supplied.
+The production source is [firmware/main.c](firmware/main.c). No `.mcarm` project, compiler version record, or generated binary was supplied.
 
 1. Create a project in mikroC PRO for ARM targeting **STM32F107VC** and add `firmware/main.c` as its source.
 2. Configure the board clock so the peripheral/timer clocks match the source's **8 MHz** assumption. The timer divisors and UART baud divisor depend on this configuration; a project CPU-frequency label alone is not verification of the clock tree.
 3. Enable the mikroC TFT library supporting `TFT_Init_ILI9341_8bit`, the drawing/text functions, and the default font used by the source. Keep `ENABLE_TFT` set to `1` for the production build.
 4. Build in mikroC and resolve project/library configuration against the installed compiler and board documentation. Keep the resulting project configuration with the firmware when it becomes available.
 
-The repository's Clang harness does not validate mikroC project settings, TFT library linking, or electrical behavior. No board was flashed during repository preparation.
+The repository's Clang harness does not validate mikroC project settings, TFT library linking, or electrical behavior.
 
 ## Set up the host
 
@@ -97,7 +101,7 @@ python computer_vision/download_model.py
 python tools/download_person_model.py
 ```
 
-Both scripts verify SHA-256 checksums. Model paths resolve relative to the source files, so launch does not depend on changing into `computer_vision/`. No Git LFS is needed for these model sizes. The original local YOLO weights are preserved but excluded from the publication index pending the author's licensing choice.
+Both scripts verify SHA-256 checksums. Model paths resolve relative to the source files, so launch does not depend on changing into `computer_vision/`.
 
 ### Preview
 
@@ -180,6 +184,8 @@ The stop input is firmware-managed, not a certified independent power-disconnect
 
 ## Results and verification
 
+I only found out when I submitted the project that I had to return the STM32 board immediately. I didn’t get a chance to record a demo video, but I included photos of the setup, screenshots, and tracking logs in the final report.
+
 The [final report](docs/reports/R3_Raymond.pdf), sections 4.1–4.3, records UART communication, signed encoder counts on both axes, and powered corrections that reduced image error. In one reported pan trace, absolute normalized error fell from 0.632 to 0.049. This is an observation from the supplied report, not a repeatability or average-accuracy benchmark. Endurance, motor current, calibrated angular accuracy, and final physical TFT output are not established by that evidence.
 
 Repository verification passed **31 automated tests**, including a Python-to-C continuous-tracking session with simulated registers. Python syntax/import checks, model loading, dependency consistency, and ARM-target C syntax checks are recorded in [verification notes](docs/verification.md). These checks do not establish hardware performance or a successful mikroC build.
@@ -191,7 +197,7 @@ python -m unittest discover -s tests -v
 python -m pip check
 ```
 
-## Repository layout
+## [Repository layout](docs/repository.md)
 
 ```text
 firmware/main.c                 Production register-level firmware
@@ -201,13 +207,11 @@ tests/                         Host, vision and C-harness regression tests
 tools/                         Firmware verification and model provisioning
 docs/wiring.md                 Hardware connections
 docs/protocol.md               Serial contract
-docs/reports/R3_Raymond.pdf     Original final project report
+docs/reports/                   Final project report
 docs/images/                   Hardware photographs extracted from the report
 requirements.txt               Host dependencies
 ```
 
-## Licensing and author
-
-**Raymond Frimpong Amoateng** — system design, firmware, host integration, wiring and bench evaluation. The report includes an AI-assistance declaration.
+## Licensing
 
 No project-wide open-source license has been selected. The included YuNet notice applies only to that third-party resource. Ultralytics software and YOLO11n weights have separate licensing requirements; see [third-party notices and licensing choices](docs/third-party.md). Downloading weights separately does not remove obligations associated with using or distributing the integrated application.
