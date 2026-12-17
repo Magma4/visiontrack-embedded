@@ -1,0 +1,6 @@
+# Match Ultralytics OpenCV dependency. Optional CSRT is preview-only.
+opencv-python>=4.9,<5
+numpy>=1.26,<3
+pyserial==3.5
+ultralytics>=8.3,<9
+torch>=2.2,<3
