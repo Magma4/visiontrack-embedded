@@ -1,14 +1,14 @@
 # VisionTrack
 
-I built VisionTrack to keep a moving face near the centre of a camera frame. I designed and wired the pan-tilt system, wrote the STM32 firmware and Python application, and tested them together on the bench.
+VisionTrack keeps a moving face near the centre of the frame by adjusting the camera’s pan and tilt. A Python application tracks the face with OpenCV, while an STM32F107VC controls the two motors.
 
 ![Animation showing how face position and encoder feedback guide pan and tilt corrections](docs/images/VisionTrack_System_Animation.gif)
 
 *This animation illustrates the tracking loop. The movements and readings are simulated.*
 
-I split the work between the computer and the STM32F107VC. Python and OpenCV locate the target and request a short pan or tilt movement. The STM32 drives the motors through an L298N and reads the quadrature encoders, so it can stop each movement even if the next video frame arrives late.
+The host measures how far the face is from the centre of the frame and requests a short pan or tilt correction. The STM32 drives the selected motor through an L298N and uses encoder counts and a timer to end the pulse, even if the next video frame arrives late.
 
-The control loop takes one step at a time. After each pulse, the host waits for the encoders to settle and checks whether the target moved closer to the centre of the frame.
+Once the encoder readings settle, the host checks whether the correction brought the face closer to the centre. When the face is within the deadband, the motors stay off.
 
 [Read the final project report (PDF, 27 pages)](docs/reports/R3_Raymond.pdf) · [Wiring](docs/wiring.md) · [Protocol](docs/protocol.md) · [Verification](docs/verification.md)
 
@@ -184,7 +184,7 @@ The stop input is firmware-managed, not a certified independent power-disconnect
 
 ## Results and verification
 
-I only found out when I submitted the project that I had to return the STM32 board immediately. I didn’t get a chance to record a demo video, but I included photos of the setup, screenshots, and tracking logs in the final report.
+The requirement to return the STM32 board immediately only became clear when the project was submitted, leaving no time to record a demo video. The final report includes setup photos, screenshots, and tracking logs.
 
 The [final report](docs/reports/R3_Raymond.pdf), sections 4.1–4.3, records UART communication, signed encoder counts on both axes, and powered corrections that reduced image error. In one reported pan trace, absolute normalized error fell from 0.632 to 0.049. This is an observation from the supplied report, not a repeatability or average-accuracy benchmark. Endurance, motor current, calibrated angular accuracy, and final physical TFT output are not established by that evidence.
 
