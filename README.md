@@ -1,217 +1,116 @@
 # VisionTrack
 
-VisionTrack keeps a moving face near the centre of the frame by adjusting the camera’s pan and tilt. A Python application tracks the face with OpenCV, while an STM32F107VC controls the two motors.
+VisionTrack keeps a moving face near the centre of the frame by adjusting a camera’s pan and tilt. Python and OpenCV choose the next correction. An STM32F107VC uses quadrature encoders and a hardware timer to limit each motor pulse.
 
-![Animation showing how face position and encoder feedback guide pan and tilt corrections](docs/images/VisionTrack_System_Animation.gif)
+![Illustration of a face moving across the frame, the mount correcting its aim and the encoders reporting movement](docs/images/VisionTrack_System_Animation.gif)
 
-*This animation illustrates the tracking loop. The movements and readings are simulated.*
+*Control loop illustration. The movement and telemetry are simulated.*
 
-The host measures how far the face is from the centre of the frame and requests a short pan or tilt correction. The STM32 drives the selected motor through an L298N and uses encoder counts and a timer to end the pulse, even if the next video frame arrives late.
+[Bench results](#demonstrated-results) · [Camera preview](#installation-and-usage) · [Firmware](firmware/main.c) · [Project report (PDF, 27 pages)](docs/reports/R3_Raymond.pdf)
 
-Once the encoder readings settle, the host checks whether the correction brought the face closer to the centre. When the face is within the deadband, the motors stay off.
+## The prototype
 
-[Read the final project report (PDF, 27 pages)](docs/reports/R3_Raymond.pdf) · [Wiring](docs/wiring.md) · [Protocol](docs/protocol.md) · [Verification](docs/verification.md)
+| Pan-tilt camera and motor driver | EasyMx PRO v7 and encoder wiring |
+| --- | --- |
+| ![Bench assembly with the yellow camera mount, L298N and STM32 board](docs/images/hardware-assembly.jpg) | ![Development board with the STM32 module, onboard TFT and jumper wiring](docs/images/development-board.jpg) |
 
-![Assembled VisionTrack system with STM32 board, motor driver and pan-tilt camera](docs/images/hardware-assembly.jpg)
+The [STL files for the pan-tilt mount](hardware/stl/) include the base, pan mechanism, tilt uprights and camera cradle.
 
-*Hardware photograph supplied in the final report, Appendix B. The report is retained unchanged; its historical source filenames and line numbers may differ from this repository.*
+![VisionTrack application with a detected face, centre crosshair, deadband and live UART telemetry](docs/images/tracking-hud.png)
 
-## Architecture
+*Application screenshot from the bench test. The green box marks the detected face. The HUD shows the serial link connected, the controller disarmed and both PWM outputs at 0%.*
+
+## Key features
+
+- Confirms a single face across three frames and uses an associated person detection during brief occlusions.
+- Corrects one axis at a time. A deadband around the image centre prevents repeated small movements.
+- Stops output on loss of a valid target, stale communication, encoder faults or a press of the board’s stop button.
+- Shows tracking error and motor feedback in a resizable OpenCV window. The firmware also drives an onboard ILI9341 status display.
+
+## Technologies
+
+| Subsystem | Implementation |
+| --- | --- |
+| Vision | Python, OpenCV YuNet, NumPy, Ultralytics YOLO11n, PyTorch |
+| Communication | pySerial and USART2 at 115200 baud |
+| Embedded control | Register-level C, STM32F107VC, mikroC PRO for ARM |
+| Motion | L298N dual H-bridge, two 12 V geared DC motors, quadrature encoders |
+
+## System architecture
 
 ```mermaid
-flowchart LR
-    Camera[Camera] --> Vision[Host: OpenCV YuNet face detection]
-    Vision --> Tracker[Host: target association and YOLO11n person fallback]
-    Tracker --> Control[Host: filtered image error and tracking state machine]
-    Control <-->|115200 baud UART commands / telemetry| STM32[STM32F107VC: timers, encoders and supervision]
-    STM32 --> Driver[L298N motor driver]
+flowchart TD
+    Camera[USB camera] -->|Frames| Host[Python and OpenCV]
+    Host -->|UART correction command| MCU[STM32F107VC]
+    MCU -->|UART status and counts| Host
+    MCU -->|PWM and direction| Driver[L298N]
     Driver --> Mount[Pan and tilt motors]
-    Mount -->|camera orientation| Camera
-    Encoders[Quadrature encoders] --> STM32
-    Stop[PB12 stop input] --> STM32
-    STM32 --> TFT[Onboard ILI9341 status display]
-    Control --> HUD[Host camera view and telemetry]
+    Mount -->|Camera orientation| Camera
+    Mount -->|Quadrature pulses| MCU
+    Stop[PB12 stop button] --> MCU
 ```
 
-Image processing runs on the host. The STM32 handles PWM, direction outputs, encoder accumulation, bounded pulse termination, communication supervision, ADC sampling, and local display updates.
+1. **Vision.** YuNet detects faces. A Kalman filter estimates the target centre. The host compares pan and tilt error relative to each axis’s deadband.
+2. **UART.** The host requests one numbered correction. The STM32 reports encoder counts, PWM, faults and the last completed command in a [13-field telemetry packet](docs/protocol.md).
+3. **Motor control.** TIM4 drives pan at 40% duty or tilt at 30%. Every 10 ms, TIM5 checks the TIM2 and TIM3 encoder counts, the stop input and the host watchdog. The firmware can end a pulse even when the next camera frame is late.
+4. **Feedback.** Once the encoders settle, the host checks the new image error before requesting another move. This separates a motor that failed to turn from a motor that turned without improving the aim.
 
-## Features
+## Demonstrated results
 
-- Face detection and single-target tracking, with associated YOLO11n person fallback. Optional CSRT imagery does not authorize motor motion.
-- Press **A** to start automatic tracking; the system starts disarmed.
-- Independent pan and tilt tuning, 40% pan PWM and 30% tilt PWM, visual error filtering, and encoder settling checks.
-- Continuous tracking with zero position spans, or optional configured travel limits. Zero spans do not represent calibrated angular bounds.
-- A resizable 1280 × 720 default display that adapts to the screen, F11 fullscreen, preserved camera aspect ratio, and a compact two-column HUD.
-- Emergency-stop input, host heartbeat watchdog, encoder fault monitoring, UART fault handling, and target-loss stopping.
-- Onboard ILI9341 display support for state, encoder counts, PWM, fault status, and stop-input status.
+During one powered run, the absolute distance from the image centre decreased on both axes. Each value is normalised by half the corresponding frame dimension.
 
-## Hardware and software
+| Axis | Initial error | Final error |
+| --- | ---: | ---: |
+| Pan | 0.632 | 0.049 |
+| Tilt | 0.300 | 0.196 |
 
-The documented assembly uses an EasyMx PRO v7 board with STM32F107VC, two JGA25-371 12 V geared motors with quadrature encoders, an L298N dual H-bridge, a regulated motor supply, a pan-tilt camera mount, a USB camera, and the board's USB-UART connection. The onboard ADC reads PC0. Use a common signal ground and the correct supply and logic levels for the actual modules.
+The [project report, sections 4.1–4.3](docs/reports/R3_Raymond.pdf) records separate correction sequences for each axis. These observations come from one run. Repeatability and angular accuracy remain unmeasured.
 
-The host needs Python, the packages in [requirements.txt](requirements.txt), and camera access. The current environment was checked with Python 3.13. CPU inference is supported; the person detector selects Apple MPS or CUDA when available. A display-capable OpenCV installation is required for the GUI. The firmware requires a separately installed, licensed mikroC PRO for ARM compiler and its TFT library. Clang is needed only for the software firmware harness.
+One integration issue came from sharing GPIOE with the TFT. Moving the pan encoder to TIM2 on PA15/PB3 required both disabling JTAG in firmware and switching the board’s J3/J4 jumpers to I/O. Signed counts then appeared in telemetry.
 
-| Function | Pins / peripheral |
-|---|---|
-| Pan encoder A/B | PA15 / PB3, TIM2 partial remap 1 |
-| Tilt encoder A/B | PC6 / PC7, TIM3 full remap |
-| Pan PWM | PD12, TIM4_CH1, 40% |
-| Tilt PWM | PD13, TIM4_CH2, 30% |
-| Motor direction | PD0–PD3 |
-| UART TX/RX | PD5 / PD6, USART2 remapped, 115200 baud, 8N1 |
-| Emergency stop | PB12, active high, EXTI12 |
-| ADC | PC0, ADC1 channel 10 |
-| Control interrupt | TIM5, nominal 10 ms |
-| TFT | GPIOE, ILI9341 8-bit interface |
-| Heartbeat | PD7 |
-| Clock assumption | 8 MHz peripheral/timer clocks |
+The board had to be returned immediately upon submission. That requirement came as a surprise, leaving no time to record a demo video. The [photos and screenshot](docs/images/README.md) and the report’s logs document the bench setup.
 
-Set board jumpers **J3 and J4 to I/O** for the pan encoder connections. The firmware disables JTAG while preserving SWD. See [wiring details and TFT allocation](docs/wiring.md).
+## Installation and usage
 
-## Build the firmware
-
-The production source is [firmware/main.c](firmware/main.c). No `.mcarm` project, compiler version record, or generated binary was supplied.
-
-1. Create a project in mikroC PRO for ARM targeting **STM32F107VC** and add `firmware/main.c` as its source.
-2. Configure the board clock so the peripheral/timer clocks match the source's **8 MHz** assumption. The timer divisors and UART baud divisor depend on this configuration; a project CPU-frequency label alone is not verification of the clock tree.
-3. Enable the mikroC TFT library supporting `TFT_Init_ILI9341_8bit`, the drawing/text functions, and the default font used by the source. Keep `ENABLE_TFT` set to `1` for the production build.
-4. Build in mikroC and resolve project/library configuration against the installed compiler and board documentation. Keep the resulting project configuration with the firmware when it becomes available.
-
-The repository's Clang harness does not validate mikroC project settings, TFT library linking, or electrical behavior.
-
-## Set up the host
-
-Run commands from the repository root:
+The **camera-only preview** needs Python 3.13, a webcam and a desktop display. Run these commands from the repository root on macOS or Linux.
 
 ```sh
-python3 -m venv computer_vision/.venv
-source computer_vision/.venv/bin/activate
-python -m pip install --upgrade pip
+python3 -m venv .venv
+source .venv/bin/activate
 python -m pip install -r requirements.txt
-```
-
-On Windows, activate with `computer_vision\.venv\Scripts\Activate.ps1` in PowerShell. Use the same Python interpreter for installation and launch.
-
-### Models
-
-YuNet weights are included with their upstream MIT notice. YOLO11n weights are required for the person detector and are downloaded separately. Review [third-party licensing](docs/third-party.md) before downloading or redistributing the models.
-
-```sh
 python computer_vision/download_model.py
 python tools/download_person_model.py
-```
-
-Both scripts verify SHA-256 checksums. Model paths resolve relative to the source files, so launch does not depend on changing into `computer_vision/`.
-
-### Preview
-
-```sh
 python computer_vision/main.py --preview --camera 0
 ```
 
-Preview opens no serial port and sends no motor commands. Both detectors still need their model resources. Change the camera index if needed.
+Preview leaves the serial port closed. The first script verifies the included YuNet model. The second downloads and verifies YOLO11n. Both models are required at startup. See [model sources and licences](docs/third-party.md).
 
-### Continuous tracking: press A to start
+For **powered tracking**, follow the [wiring and firmware guide](docs/wiring.md) and [host setup and controls](docs/setup.md). The system starts disarmed. In count mode, press **A** with a confirmed target to start and **Space** to stop. **F11** toggles fullscreen and **Q** or **Esc** exits.
 
-Find the serial device:
+## Repository structure
 
-```sh
-python -m serial.tools.list_ports
-```
+| Path | Contents |
+| --- | --- |
+| [computer_vision/](computer_vision/) | Detection, tracking, calibration, serial link and HUD |
+| [firmware/main.c](firmware/main.c) | Peripheral setup, interrupt handlers and motor supervision |
+| [hardware/stl/](hardware/stl/) | Mechanical models and part dimensions |
+| [config/](config/) | Template for measured hardware settings |
+| [tests/](tests/) · [tools/](tools/) | Regression tests, Clang harness and model provisioning |
+| [docs/](docs/) | Wiring, protocol, setup, verification and experimental evidence |
 
-Set `VISIONTRACK_PORT` to that device, such as `/dev/cu.usbserial-DEVICE` on macOS, `/dev/ttyUSB0` on Linux, or `COM3` on Windows. The following shell example uses macOS/Linux syntax:
+## Testing and verification
 
-```sh
-export VISIONTRACK_PORT='/dev/cu.usbserial-DEVICE'
-python computer_vision/main.py \
-  --port "$VISIONTRACK_PORT" --camera 0 \
-  --counts --clearance-confirmed \
-  --pan-span 0 --tilt-span 0 --pan-margin 0 --tilt-margin 0
-```
-
-Wait for the serial connection and a confirmed target, then press **A** in the camera window. In count mode A captures a stopped encoder reference, uploads the configuration, and requests arming. No home sensors or manually entered encoder counts are required. Motor motion begins only after firmware acknowledgement and the remaining validity checks.
-
-With both spans zero, the configured session-time and correction-count cutoffs are disabled; individual motor pulses, the watchdog, emergency stop, and encoder checks remain active. This mode assumes a mechanism and cabling that permit the intended movement. The `--clearance-confirmed` flag is an operator declaration, not a measurement of mechanical clearance.
-
-### Optional degree-based settings
-
-Copy `config/hardware.example.json` to `config/hardware.local.json` and supply measured output-shaft counts per revolution, stopping margins, encoder signs, and verified clearance. The example deliberately contains null values and cannot authorize motion as supplied.
+The [GitHub Actions workflow](.github/workflows/ci.yml) checks Python syntax, verifies the firmware with Clang and runs the test suite. To run the firmware checks and tests locally, install Clang and the Python dependencies above.
 
 ```sh
-cp config/hardware.example.json config/hardware.local.json
-# Edit the local JSON with measured hardware values before continuing.
-python computer_vision/main.py --check-settings
-python computer_vision/main.py --port "$VISIONTRACK_PORT" --camera 0
-```
-
-In degree mode, establish the intended physical centre while stopped, press **C** to capture it, then **A** to start. Encoder references are relative; this firmware does not perform physical homing. See `python computer_vision/main.py --help` for existing count-envelope and direction options.
-
-## Keyboard controls
-
-| Key | Action |
-|---|---|
-| A | Start / authorize automatic tracking |
-| C | Capture the stopped centre in degree-based mode |
-| Space | Stop and disarm |
-| E | Explicitly reset a latched fault after its cause is cleared |
-| X / Y | Reverse pan / tilt image-to-motor direction while READY and stopped |
-| F11 | Toggle fullscreen |
-| Q / Esc | Stop, release camera and serial resources, and quit |
-
-## UART protocol
-
-The host verifies this exact capability response:
-
-```text
-OK: VISIONTRACK 1.0 CAPS=CENTER,LIMITS,PULSE,WATCHDOG,TOKEN
-```
-
-Telemetry contains **13 comma-separated fields including `TEL`**:
-
-```text
-TEL,ticks,token,pan,tilt,panPWM,tiltPWM,adc,estop,active,fault,armed,completed
-```
-
-The STM32 emits telemetry every 20 control ticks (nominally 200 ms). Host commands are newline terminated. `V` queries capabilities, `S` stops, `R` explicitly resets, `L` supplies a reference/configuration token, `A` arms, `H` refreshes the watchdog, and `M` requests a sequenced bounded pulse. See [protocol details](docs/protocol.md) for field meanings and fault codes.
-
-## Safety and limitations
-
-PB12/EXTI12 immediately clears the motor outputs and latches a stop fault. The control interrupt also checks the input. The heartbeat watchdog stops armed output after nominally 550 ms without valid host traffic. Firmware monitors encoder movement, direction and implausible jumps; commands and receive-buffer failures also stop the motors. Nonzero spans enforce software travel boundaries.
-
-The host rejects stale telemetry and invalid targets. Target loss stops output; a short, qualified reacquisition path may resume the authorized session, while an unconfirmed interrupted pulse or an expired reacquisition window ends motion authorization. Count mode treats its reference as single-use after disarming; follow the HUD and restart after inspecting the mechanism. Visual non-progress can hold an axis or stop the session. Pressing A does not clear a latched fault.
-
-The stop input is firmware-managed, not a certified independent power-disconnection circuit. Absolute angular position has not been commissioned. Zero-span mode provides no angular travel boundary, and no physical home/limit-switch implementation is active.
-
-## Results and verification
-
-The requirement to return the STM32 board immediately only became clear when the project was submitted, leaving no time to record a demo video. The final report includes setup photos, screenshots, and tracking logs.
-
-The [final report](docs/reports/R3_Raymond.pdf), sections 4.1–4.3, records UART communication, signed encoder counts on both axes, and powered corrections that reduced image error. In one reported pan trace, absolute normalized error fell from 0.632 to 0.049. This is an observation from the supplied report, not a repeatability or average-accuracy benchmark. Endurance, motor current, calibrated angular accuracy, and final physical TFT output are not established by that evidence.
-
-Repository verification passed **31 automated tests**, including a Python-to-C continuous-tracking session with simulated registers. Python syntax/import checks, model loading, dependency consistency, and ARM-target C syntax checks are recorded in [verification notes](docs/verification.md). These checks do not establish hardware performance or a successful mikroC build.
-
-```sh
-python -m compileall -q computer_vision/*.py tests tools
 python tools/check_firmware.py
 python -m unittest discover -s tests -v
-python -m pip check
 ```
 
-## [Repository layout](docs/repository.md)
+The [test suite](docs/verification.md) exercises the Python controller against the C command parser and interrupt logic using simulated registers. It runs without a board, camera or mikroC installation.
 
-```text
-firmware/main.c                 Production register-level firmware
-computer_vision/                Host application, tracking, HUD and model resources
-config/hardware.example.json   Optional measured-hardware settings template
-tests/                         Host, vision and C-harness regression tests
-tools/                         Firmware verification and model provisioning
-docs/wiring.md                 Hardware connections
-docs/protocol.md               Serial contract
-docs/reports/                   Final project report
-docs/images/                   Hardware photographs extracted from the report
-requirements.txt               Host dependencies
-```
+## Limitations and future improvements
 
-## Licensing
-
-No project-wide open-source license has been selected. The included YuNet notice applies only to that third-party resource. Ultralytics software and YOLO11n weights have separate licensing requirements; see [third-party notices and licensing choices](docs/third-party.md). Downloading weights separately does not remove obligations associated with using or distributing the integrated application.
+- **Position reference.** The encoders measure relative motion. Zero-span mode has no software travel boundary. Physical reference sensors and measured output-shaft resolution would enable repeatable homing.
+- **Safety.** PB12 triggers a firmware stop. An independent motor-power cutoff would provide a second means of stopping the mount.
+- **Validation.** Repeat controlled target movements and record settling time, overshoot, motor current and tracking error. The current evidence does not establish long-duration performance or final TFT operation.

@@ -1,6 +1,6 @@
 # Wiring and peripheral allocation
 
-This table describes the retained production source, `firmware/main.c`. It does not describe earlier homing firmware. Nominal peripheral and timer clocks are 8 MHz.
+The prototype uses an EasyMx PRO v7 for STM32 ARM with an STM32F107VC, two JGA25-371 12 V geared motors with quadrature encoders, a USB camera and an L298N dual H-bridge. The [firmware](../firmware/main.c) assumes 8 MHz peripheral and timer clocks.
 
 | Connection | STM32 pin(s) | Configuration |
 |---|---|---|
@@ -22,8 +22,23 @@ This table describes the retained production source, `firmware/main.c`. It does 
 
 Set J3/J4 to I/O so the physical board routing exposes the pan encoder pins. Firmware writes the AFIO remap bits to disable JTAG and keep SWD. PE12 belongs to the TFT; the production stop input is PB12. There are no configured home sensors.
 
-The supplied report documents a 12 V motor supply, an L298N module, and a common ground between the board, driver and encoder circuitry. Remove the L298N enable jumpers when using PWM on ENA/ENB. Driver logic power depends on the module's regulator/jumper configuration. Encoder supply and output levels must match the board inputs; the report records 3.3 V encoder VCC in the bench setup. Avoid assuming that every similarly named motor/driver module has identical wiring.
+The [bench setup](reports/R3_Raymond.pdf) uses a 12 V motor supply, an L298N module, and a common ground between the board, driver and encoder circuitry. Remove the L298N enable jumpers when using PWM on ENA/ENB. Driver logic power depends on the module's regulator/jumper configuration. Encoder supply and output levels must match the board inputs; the report records 3.3 V encoder VCC in the bench setup. Check the specific motor and driver pinouts before connecting power.
 
 ![STM32 development board and wiring](images/development-board.jpg)
 
-Photograph extracted from page 25 of the [original report](reports/R3_Raymond.pdf). The TFT's live content is not legible in the photograph; this is wiring evidence, not a display validation result.
+*Development board and wiring, Appendix B of the project report.*
+
+## Build the firmware
+
+1. Create a mikroC PRO for ARM project for **STM32F107VC**. Add [main.c](../firmware/main.c) as the application source. The report refers to an earlier filename, `VisionTrack.c`. This repository contains the C source only, without a saved mikroC project or compiler version.
+2. Configure the clock tree to give the timers and USART2 the expected 8 MHz inputs. Check the peripheral clocks independently of the CPU clock label.
+3. Enable the mikroC TFT library with `TFT_Init_ILI9341_8bit`, the text and drawing routines and `TFT_defaultFont`. The production source sets `ENABLE_TFT` to 1. Port E carries the display bus.
+4. Build and link the project in mikroC. With motor power disconnected, verify the UART handshake, the stop input and the encoder directions before [running the host](setup.md).
+
+## Timing checks
+
+TIM4 divides 8 MHz by 8 and then by 1000 for a nominal 1 kHz PWM signal. The active channel uses 400 timer counts for pan or 300 for tilt. Those compare values describe duty cycle, not measured shaft speed.
+
+TIM5 divides 8 MHz by 8000 and then by 10 for a 100 Hz control interrupt. USART2 uses a baud register value of `0x0045` for the nominal 115200 baud link. An incorrect clock tree affects both the serial link and the [pulse and watchdog timings](protocol.md#timing-and-fault-handling).
+
+The [Clang checks](verification.md) exercise the control code with simulated registers. The physical clock, GPIO routing, TFT library and stop latency still require a board and the target toolchain.

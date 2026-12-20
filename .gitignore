@@ -8,6 +8,9 @@ env/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+.cache/
+.venv-*/
+.tox/
 .coverage
 .coverage.*
 htmlcov/
@@ -19,10 +22,14 @@ htmlcov/
 !.env.example
 *.pem
 *.key
+*.p12
+*.pfx
+*.lic
+.netrc
 credentials.json
 secrets.json
 calibration.local.json
-config/hardware.local.json
+config/*.local.json
 
 # Operating systems and editors
 .DS_Store
@@ -58,7 +65,7 @@ dist/
 *.bin
 *.map
 *.lst
-# mikroC-generated debugging/intermediate files; no such files were supplied.
+# mikroC debugger and intermediate files
 *.dbg
 *.dlt
 *.brk
@@ -66,6 +73,8 @@ dist/
 *.user.dic
 # Deliberately retain .mcarm, .mcp, .mcl, .asm, headers and linker inputs.
 
-# Required YOLO weights are provisioned separately pending license selection.
-# Keep the local working copy. Do not blanket-ignore model formats.
-/computer_vision/models/yolo11n.pt
+# Downloaded YOLO weights and training output. YuNet is versioned with its notice.
+/computer_vision/models/*.pt
+/yolo*.pt
+/computer_vision/yolo*.pt
+runs/
