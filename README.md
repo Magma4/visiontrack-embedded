@@ -1,5 +1,7 @@
 # VisionTrack
 
+[![VisionTrack CI](https://github.com/Magma4/visiontrack-embedded/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Magma4/visiontrack-embedded/actions/workflows/ci.yml)
+
 VisionTrack keeps a moving face near the centre of the frame by adjusting a camera’s pan and tilt. Python and OpenCV choose the next correction. An STM32F107VC uses quadrature encoders and a hardware timer to limit each motor pulse.
 
 ![Illustration of a face moving across the frame, the mount correcting its aim and the encoders reporting movement](docs/images/VisionTrack_System_Animation.gif)
